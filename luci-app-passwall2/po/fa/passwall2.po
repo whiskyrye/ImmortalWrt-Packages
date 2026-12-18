@@ -441,6 +441,12 @@ msgstr "تعداد گره‌های ترجیحی"
 msgid "The load balancer selects the optimal number of nodes, and traffic is randomly distributed among them."
 msgstr "توزیع‌کننده بار تعداد بهینه‌ای از گره‌ها را انتخاب می‌کند و ترافیک به طور تصادفی بین آن‌ها توزیع می‌شود."
 
+msgid "Maximum RTT (second)"
+msgstr "حداکثر RTT (ثانیه)"
+
+msgid "The maximum acceptable RTT duration for speed tests."
+msgstr "حداکثر مدت‌زمان قابل‌قبول RTT برای آزمون سرعت."
+
 msgid "Failure Tolerance (%)"
 msgstr "تحمل شکست (%)"
 
@@ -1608,6 +1614,18 @@ msgstr "همزمانی Mux"
 
 msgid "XUDP Mux concurrency"
 msgstr "همزمانی XUDP Mux"
+
+msgid "XUDP UDP/443 policy"
+msgstr "سیاست XUDP برای UDP/443"
+
+msgid "Reject"
+msgstr "رد کردن"
+
+msgid "Allow multiplexing"
+msgstr "اجازهٔ چندگانه‌سازی"
+
+msgid "Skip multiplexing"
+msgstr "عبور بدون چندگانه‌سازی"
 
 msgid "Padding"
 msgstr "پدینگ (Padding)"
