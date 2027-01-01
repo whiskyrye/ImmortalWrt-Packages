@@ -32,7 +32,7 @@ function check_geoview()
 		GEO_VAR.OK = (api.finded_com("geoview") and api.compare_versions(api.get_app_version("geoview"), ">=", "0.1.10")) and 1 or 0
 	end
 	if GEO_VAR.OK == 0 then
-		api.log("！！！注意：缺少 Geoview 组件或版本过低，Sing-Box 分流无法启用！")
+		api.log(0, api.i18n.translate("!!! Note: Geo rules cannot be used if the Geoview component is missing or the version is too low."))
 	else
 		GEO_VAR.DIR = GEO_VAR.DIR or (api.uci_get_c("@global_rules[0]", "v2ray_location_asset") or "/usr/share/v2ray/"):match("^(.*)/")
 		GEO_VAR.SITE_PATH = GEO_VAR.SITE_PATH or (GEO_VAR.DIR .. "/geosite.dat")
@@ -58,7 +58,7 @@ function geo_convert_srs(var)
 			bin, prefix, geo_path, rule_name, output_srs_file)
 		local code, out = api.exec_call(cmd)
 		if code ~= 0 or not fs.access(output_srs_file) then
-			api.log(string.format("  - %s:%s 转换为srs格式：%s [%s]", prefix, rule_name, "failed!", out))
+			api.log(0, api.i18n.translatef("%s:%s convert to srs failed! [%s]", prefix, rule_name, out))
 		end
 	end
 end
@@ -1465,7 +1465,7 @@ function gen_config(var)
 			end
 
 			if not NO_RUN and run_in_global then
-				api.log("  - 加载 Sing-Box URLTest 节点【" .. (_node.remarks or "") .. "】，子节点数量：" .. #(ut_nodes or {}))
+				api.log(2, api.i18n.translatef("Loading Sing-Box URLTest node [%s] with %s child nodes.", (_node.remarks or ""), #(ut_nodes or {})))
 			end
 
 			local valid_nodes = {}
@@ -1780,6 +1780,17 @@ function gen_config(var)
 					})
 				end
 			end
+			-- 黑洞规则带有连接限制时，不在 DNS 层阻断整个域名。
+			local function can_dns_block(e)
+				local network = api.trim(e.network)
+				return (network == "" or network == "tcp,udp")
+					and api.trim(e.protocol) == ""
+					and api.trim(e.inbound) == ""
+					and api.trim(e.source) == ""
+					and api.trim(e.sourcePort) == ""
+					and api.trim(e.port) == ""
+			end
+
 			foreach_shunt_rule(function(e)
 				if node["shunt_group"] ~= e.group then
 					return
@@ -1790,7 +1801,7 @@ function gen_config(var)
 						outboundTag = COMMON.default_outbound_tag
 					end
 					local protocols = nil
-					if e["protocol"] and e["protocol"] ~= "" then
+					if api.trim(e.protocol or "") ~= "" then
 						protocols = {}
 						string.gsub(e["protocol"], '[^' .. " " .. ']+', function(w)
 							table.insert(protocols, w)
@@ -1832,9 +1843,10 @@ function gen_config(var)
 					if e.network then
 						local network = {}
 						string.gsub(e.network, '[^' .. "," .. ']+', function(w)
-							table.insert(network, w)
+							w = api.trim(w)
+							if w ~= "" then table.insert(network, w) end
 						end)
-						rule.network = network
+						rule.network = #network > 0 and network or nil
 					end
 
 					if e.source then
@@ -1876,6 +1888,8 @@ function gen_config(var)
 						local port = {}
 						local port_range = {}
 						string.gsub(e.port, '[^' .. "," .. ']+', function(w)
+							w = api.trim(w)
+							if w == "" then return end
 							if tonumber(w) and tonumber(w) >= 1 and tonumber(w) <= 65535 then
 								table.insert(port, tonumber(w))
 							else
@@ -1904,6 +1918,7 @@ function gen_config(var)
 						string.gsub(e.domain_list, '[^' .. "\r\n" .. ']+', function(w)
 							w = api.trim(w)
 							if w == "" or w:find("#") == 1 then return end
+							if w:find("ext:", 1, true) == 1 then return end
 							if w:find("geosite:") == 1 then
 								local _geosite = w:sub(1 + #"geosite:")  --适配srs
 								local t = geo_rule_set("geosite", _geosite)
@@ -1941,7 +1956,7 @@ function gen_config(var)
 							domain_table.fakedns = true
 						end
 
-						if outboundTag and (rule.domain or rule.domain_suffix or rule.domain_keyword or rule.domain_regex or rule.rule_set) then
+						if outboundTag and has_domain_match and (outboundTag ~= "block" or can_dns_block(e)) then
 							table.insert(dns_domain_rules, api.clone(domain_table))
 						end
 					end
@@ -1952,6 +1967,7 @@ function gen_config(var)
 						string.gsub(e.ip_list, '[^' .. "\r\n" .. ']+', function(w)
 							w = api.trim(w)
 							if w == "" or w:find("#") == 1 then return end
+							if w:find("ext:", 1, true) == 1 then return end
 							if w:find("geoip:") == 1 then
 								local _geoip = w:sub(1 + #"geoip:")     --适配srs
 								if _geoip == "private" then
@@ -1981,6 +1997,11 @@ function gen_config(var)
 					end
 
 					rule.rule_set = #rule_set > 0 and rule_set or nil --适配srs
+					local has_target = api.trim(e.domain_list or "") ~= "" or api.trim(e.ip_list or "") ~= ""
+					if not (has_domain_match or rule.ip_cidr or rule.ip_is_private or rule.rule_set) and
+						(has_target or not (rule.network or rule.port or rule.port_range or rule.protocol)) then
+						return
+					end
 					rule.invert = e.invert == "1" and true or nil
 
 					if ipv6_wireguard_tags[outboundTag] and has_domain_match then
